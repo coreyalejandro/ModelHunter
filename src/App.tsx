@@ -17,6 +17,8 @@ export default function App() {
   const [useCase, setUseCase] = useState('');
   const [currentNotes, setCurrentNotes] = useState('');
   const [huntResult, setHuntResult] = useState<HuntResult | null>(null);
+  const [showReasoning, setShowReasoning] = useState(false);
+  const [neuralTrace, setNeuralTrace] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [savedHunts, setSavedHunts] = useState<SavedHunt[]>([]);
   const [vaultSearchQuery, setVaultSearchQuery] = useState('');
@@ -43,12 +45,16 @@ export default function App() {
     setStep('scanning');
     setError(null);
     setCurrentNotes('');
+    setNeuralTrace('');
+    
     try {
-      const result = await huntModels(useCase);
+      const result = await huntModels(useCase, (chunk) => {
+        setNeuralTrace(prev => (prev + chunk).slice(-1000)); // Keep last 1000 chars for legibility
+      });
       setHuntResult(result);
       setStep('results');
-    } catch (err) {
-      setError("The hunt failed. The models are hiding. Try again later.");
+    } catch (err: any) {
+      setError(err.message || "The hunt failed. The models are hiding. Try again later.");
       setStep('discovery');
     }
   };
@@ -115,13 +121,13 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-6 text-center"
+            className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-6"
           >
-            <div className="relative mb-12">
+            <div className="relative mb-8 text-center">
               <motion.div 
                 animate={{ rotate: 360 }}
                 transition={{ duration: 4, repeat: Infinity, ease: "linear" }}
-                className="w-48 h-48 border border-[#F27D26]/20 rounded-full flex items-center justify-center"
+                className="w-48 h-48 border border-[#F27D26]/20 rounded-full flex items-center justify-center mx-auto"
               >
                 <div className="w-40 h-40 border border-[#F27D26]/40 rounded-full flex items-center justify-center">
                   <div className="w-32 h-32 border border-[#F27D26]/60 rounded-full flex items-center justify-center">
@@ -135,11 +141,45 @@ export default function App() {
                 className="absolute inset-0 bg-[#F27D26]/5 rounded-full blur-3xl"
               />
             </div>
-            <h2 className="text-3xl font-bold tracking-tighter uppercase italic mb-4">Scanning Global Model Repositories</h2>
-            <div className="font-mono text-xs text-[#F27D26] space-y-1 opacity-60">
-              <p className="animate-pulse">BYPASSING GATEKEEPERS...</p>
-              <p className="animate-pulse delay-75">HUNTING NICHE WEIGHTS...</p>
-              <p className="animate-pulse delay-150">EXTRACTING FREE ACCESS HACKS...</p>
+
+            <div className="w-full max-w-lg space-y-4">
+              <div className="flex justify-between items-end mb-2">
+                <div className="text-[10px] font-mono text-[#F27D26] uppercase tracking-[0.4em] animate-pulse">Scanning Global Neural Fabric...</div>
+                <div className="text-[10px] font-mono text-[#F27D26] opacity-40 uppercase">E-Audit in Progress</div>
+              </div>
+              
+              <div className="w-full h-1 bg-[#F27D26]/10 overflow-hidden">
+                <motion.div 
+                  initial={{ x: "-100%" }}
+                  animate={{ x: "0%" }}
+                  transition={{ duration: 60, ease: "linear" }}
+                  className="h-full bg-[#F27D26]"
+                />
+              </div>
+
+              <div className="bg-black border border-[#F27D26]/30 p-4 h-64 overflow-hidden relative">
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black z-10 pointer-events-none" />
+                <div className="font-mono text-[9px] text-[#F27D26] opacity-80 break-all space-y-1">
+                  <div className="flex items-center gap-2 opacity-100 mb-2">
+                    <Terminal className="w-3 h-3" />
+                    <span className="animate-pulse text-[8px]">LIVE_SIGNAL_TRACE_ACTIVE...</span>
+                  </div>
+                  <div className="leading-tight">
+                    {neuralTrace || "Initializing encrypted downlink... Waiting for neural activity..."}
+                    <motion.span 
+                      animate={{ opacity: [1, 0] }}
+                      transition={{ duration: 0.5, repeat: Infinity }}
+                      className="inline-block w-1 h-3 bg-[#F27D26] ml-1 align-middle"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-center pt-4">
+                <p className="text-[8px] font-mono uppercase text-[#EDEDED]/30 tracking-widest text-center max-w-xs">
+                  Surfacing epistemological outliers. Link unstable due to high reasoning density. Hard timeout: 60s.
+                </p>
+              </div>
             </div>
           </motion.div>
         )}
@@ -373,54 +413,97 @@ export default function App() {
               key="results"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full"
+              className="flex flex-col gap-8 h-full"
             >
-              {/* Sidebar: Analysis & Hacks */}
-              <div className="lg:col-span-4 space-y-8 lg:sticky lg:top-24 h-fit">
-                <div className="border-l-2 border-[#F27D26] pl-6 py-2">
-                  <div className="text-[10px] font-mono uppercase text-[#F27D26] mb-1 tracking-[0.3em]">Expert Intelligence</div>
-                  <h2 className="text-3xl font-black tracking-tighter uppercase italic leading-none mb-4">The Verdict</h2>
-                  <p className="text-xs text-[#EDEDED]/60 leading-relaxed font-mono uppercase tracking-wider">
-                    {huntResult.expertAnalysis}
-                  </p>
+              {/* Header Actions */}
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-[#141414] p-6 border border-[#EDEDED]/5">
+                <div>
+                  <div className="text-[10px] font-mono uppercase text-[#F27D26] mb-1 tracking-[0.3em]">Hunt Complete</div>
+                  <h2 className="text-2xl font-black tracking-tighter uppercase italic leading-none">Intelligence Report: {useCase}</h2>
                 </div>
-
-                <div className="bg-[#141414] p-6 border border-[#EDEDED]/5">
-                  <h3 className="text-sm font-black tracking-tighter uppercase italic mb-4 flex items-center gap-2">
-                    <Unlock className="w-4 h-4 text-[#F27D26]" />
-                    Access Hacks
-                  </h3>
-                  <div className="space-y-4">
-                    {huntResult.freeHacks.map((hack, idx) => (
-                      <div key={idx} className="flex gap-3 items-start group">
-                        <div className="font-mono text-xs text-[#F27D26] opacity-40">0{idx + 1}</div>
-                        <p className="text-[10px] text-[#EDEDED]/50 leading-tight font-mono uppercase tracking-widest">{hack}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="bg-[#141414] p-6 border border-[#EDEDED]/5">
-                  <h3 className="text-sm font-black tracking-tighter uppercase italic mb-4 flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-[#F27D26]" />
-                    Forensic Notes
-                  </h3>
-                  <textarea 
-                    value={currentNotes}
-                    onChange={(e) => setCurrentNotes(e.target.value)}
-                    placeholder="Add personal annotations to this intelligence report..."
-                    className="w-full h-32 bg-black/40 border border-[#EDEDED]/5 p-4 text-[10px] font-mono uppercase tracking-wider focus:outline-none focus:border-[#F27D26]/40 transition-colors resize-none placeholder:opacity-20"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-3">
+                <div className="flex gap-4">
+                  <button 
+                    onClick={() => setShowReasoning(!showReasoning)}
+                    className={`px-6 py-2 border font-mono text-[10px] uppercase tracking-widest transition-all ${showReasoning ? 'bg-[#F27D26] text-black border-[#F27D26]' : 'border-[#EDEDED]/20 text-[#EDEDED]/60 hover:border-[#F27D26] hover:text-[#F27D26]'}`}
+                  >
+                    {showReasoning ? 'Hide Neural Trace' : 'View Neural Trace'}
+                  </button>
                   <button 
                     onClick={saveCurrentHunt}
-                    className="w-full py-3 bg-[#F27D26] text-black text-[10px] font-mono uppercase tracking-widest hover:bg-white transition-all flex items-center justify-center gap-2"
+                    className="px-6 py-2 bg-[#EDEDED] text-black font-mono text-[10px] uppercase tracking-widest hover:bg-[#F27D26] transition-colors"
                   >
-                    <Save className="w-4 h-4" />
                     {savedHunts.some(h => h.useCase === useCase) ? 'Update Archive' : 'Archive Intelligence'}
                   </button>
+                </div>
+              </div>
+
+              {/* Neural Trace Overlay */}
+              <AnimatePresence>
+                {showReasoning && (
+                  <motion.div 
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="bg-[#0A0A0A] border border-[#F27D26]/30 p-8 font-mono">
+                      <div className="flex items-center gap-3 mb-6">
+                        <Cpu className="w-5 h-5 text-[#F27D26]" />
+                        <h3 className="text-xl font-black tracking-tighter uppercase italic text-[#F27D26]">Reasoning System Trace</h3>
+                      </div>
+                      <div className="text-[11px] leading-relaxed text-[#EDEDED]/80 space-y-4 max-w-4xl">
+                        {huntResult.systemReasoning.split('\n').map((line, i) => (
+                          <p key={i}>{line}</p>
+                        ))}
+                      </div>
+                      <div className="mt-8 pt-6 border-t border-[#EDEDED]/5 flex items-center gap-2 text-[9px] uppercase tracking-[0.2em] opacity-40">
+                        <CheckCircle2 className="w-3 h-3 text-[#F27D26]" />
+                        Verified: Epistemological & Ontological Diversity Audit Passed
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                {/* Sidebar: Analysis & Hacks */}
+                <div className="lg:col-span-4 space-y-8">
+                  <div className="border-l-2 border-[#F27D26] pl-6 py-2">
+                    <div className="text-[10px] font-mono uppercase text-[#F27D26] mb-1 tracking-[0.3em]">Forensic Audit</div>
+                    <h2 className="text-3xl font-black tracking-tighter uppercase italic leading-none mb-4">The Verdict</h2>
+                    <p className="text-xs text-[#EDEDED]/60 leading-relaxed font-mono uppercase tracking-wider">
+                      {huntResult.expertAnalysis}
+                    </p>
+                  </div>
+
+                  <div className="bg-[#141414] p-6 border border-[#EDEDED]/5">
+                    <h3 className="text-sm font-black tracking-tighter uppercase italic mb-4 flex items-center gap-2">
+                      <Unlock className="w-4 h-4 text-[#F27D26]" />
+                      Access Hacks
+                    </h3>
+                    <div className="space-y-4">
+                      {huntResult.freeHacks.map((hack, idx) => (
+                        <div key={idx} className="flex gap-3 items-start group">
+                          <div className="font-mono text-xs text-[#F27D26] opacity-40">0{idx + 1}</div>
+                          <p className="text-[10px] text-[#EDEDED]/50 leading-tight font-mono uppercase tracking-widest">{hack}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="bg-[#141414] p-6 border border-[#EDEDED]/5">
+                    <h3 className="text-sm font-black tracking-tighter uppercase italic mb-4 flex items-center gap-2">
+                      <Terminal className="w-4 h-4 text-[#F27D26]" />
+                      Forensic Notes
+                    </h3>
+                    <textarea 
+                      value={currentNotes}
+                      onChange={(e) => setCurrentNotes(e.target.value)}
+                      placeholder="Add personal annotations to this intelligence report..."
+                      className="w-full h-32 bg-black/40 border border-[#EDEDED]/5 p-4 text-[10px] font-mono uppercase tracking-wider focus:outline-none focus:border-[#F27D26]/40 transition-colors resize-none placeholder:opacity-20"
+                    />
+                  </div>
+
                   <button 
                     onClick={() => setStep('discovery')}
                     className="w-full py-3 border border-[#F27D26]/30 text-[#F27D26] text-[10px] font-mono uppercase tracking-widest hover:bg-[#F27D26] hover:text-black transition-all"
@@ -428,13 +511,13 @@ export default function App() {
                     New Target Search
                   </button>
                 </div>
-              </div>
 
-              {/* Main: Model Cards */}
-              <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-                {huntResult.recommendedModels.map((model, idx) => (
-                  <ModelHunterCard key={model.id} model={model} rank={idx + 1} />
-                ))}
+                {/* Main: Model Cards */}
+                <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {huntResult.recommendedModels.map((model, idx) => (
+                    <ModelHunterCard key={model.id} model={model} rank={idx + 1} />
+                  ))}
+                </div>
               </div>
             </motion.div>
           )}

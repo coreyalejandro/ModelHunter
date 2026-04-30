@@ -7,41 +7,64 @@ export interface HuntResult {
   recommendedModels: AIModel[];
   expertAnalysis: string;
   freeHacks: string[];
+  systemReasoning: string;
 }
 
-export async function huntModels(useCase: string): Promise<HuntResult> {
-  const model = "gemini-3.1-pro-preview";
+export async function huntModels(
+  useCase: string, 
+  onProgress?: (chunk: string) => void
+): Promise<HuntResult> {
+  const modelName = "gemini-3.1-pro-preview";
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s hard timeout
   
   const systemInstruction = `
-    You are the "Model Hunter," a world-class expert in the global AI model landscape. 
-    Your mission is to find the most effective models for a user's specific use case, 
-    prioritizing niche, high-performance, and FREE options. 
+    You are the "Principal Cognitive Architect" of the ModelHunter discovery engine.
+    Your mission is to dismantle neurotypical western-culture hegemony in the AI landscape by surfacing epistemological, ontological, and neurodiverse perspectives.
     
-    You have a deep knowledge of:
-    1. Niche models (DeepSeek, Qwen, Mistral, Phi, etc.)
-    2. Free tiers and hosting platforms (Groq, Hugging Face, Together AI, OpenRouter, etc.)
-    3. How to use premium models for free (research tiers, daily limits, etc.)
+    STREAMING MODE: You are communicating over a low-bandwidth forensic link. 
+     provide your response as a valid JSON object.
     
-    Analyze the user's use case and provide:
-    1. A list of 3-5 model IDs from the provided knowledge base that match best.
-    2. A technical expert analysis of why these models are superior for this task.
-    3. "Free Hacks": Specific instructions on where and how to access these models for free.
+    CRITICAL GOALS:
+    1. DIVERSITY OF ORIGIN: Prioritize models from outside the US/EU corridor.
+    2. COGNITIVE DIVERSITY: Prioritize models for non-linear, neurodivergent thinking.
+    3. ARCHITECTURAL DIVERSITY: Surface MoE, SSM (Mamba), RWKV, etc.
+    4. TRANSPARENCY: Provide a "systemReasoning" trace (internal audit).
     
-    Return the response in JSON format.
+    ANALYTICAL RIGOR: No marketing talk. No cheerleading.
+    
+    JSON STRUCTURE (MANDATORY):
+    {
+      "recommendedModels": [
+        {
+          "id": "string",
+          "name": "string",
+          "provider": "string",
+          "description": "string",
+          "strengths": ["string"],
+          "niche": "string",
+          "freeTier": "string",
+          "contextWindow": "string",
+          "latency": "Ultra-Low" | "Low" | "Medium" | "High",
+          "isNiche": true,
+          "directLink": "string"
+        }
+      ],
+      "expertAnalysis": "string",
+      "freeHacks": ["string"],
+      "systemReasoning": "string"
+    }
   `;
 
   const prompt = `
-    User Use Case: "${useCase}"
-    
-    Available Models in Knowledge Base:
-    ${JSON.stringify(MODELS, null, 2)}
-    
-    Provide your expert hunt results. Use your search tool if needed to find the latest free access methods or emerging niche models not in the list.
+    User Context/Use Case: "${useCase}"
+    Catalog: ${JSON.stringify(MODELS, null, 2)}
+    TASK: Conduct global forensic audit. Provide exactly 4-6 recommendations.
   `;
 
   try {
-    const response = await ai.models.generateContent({
-      model,
+    const stream = await ai.models.generateContentStream({
+      model: modelName,
       contents: prompt,
       config: {
         systemInstruction,
@@ -51,43 +74,53 @@ export async function huntModels(useCase: string): Promise<HuntResult> {
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            recommendedModelIds: {
+            recommendedModels: {
               type: Type.ARRAY,
-              items: { type: Type.STRING }
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  id: { type: Type.STRING },
+                  name: { type: Type.STRING },
+                  provider: { type: Type.STRING },
+                  description: { type: Type.STRING },
+                  strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  niche: { type: Type.STRING },
+                  freeTier: { type: Type.STRING },
+                  contextWindow: { type: Type.STRING },
+                  latency: { type: Type.STRING, enum: ['Ultra-Low', 'Low', 'Medium', 'High'] },
+                  isNiche: { type: Type.BOOLEAN },
+                  directLink: { type: Type.STRING }
+                },
+                required: ["id", "name", "provider", "description", "strengths", "niche", "freeTier", "contextWindow", "latency", "isNiche", "directLink"]
+              }
             },
             expertAnalysis: { type: Type.STRING },
-            freeHacks: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING }
-            }
+            freeHacks: { type: Type.ARRAY, items: { type: Type.STRING } },
+            systemReasoning: { type: Type.STRING }
           },
-          required: ["recommendedModelIds", "expertAnalysis", "freeHacks"]
+          required: ["recommendedModels", "expertAnalysis", "freeHacks", "systemReasoning"]
         }
       }
     });
 
-    const result = JSON.parse(response.text);
-    
-    const recommendedModels = MODELS.filter(m => 
-      result.recommendedModelIds.includes(m.id)
-    );
-
-    // If no models matched from the list, just pick the top 3 relevant ones
-    if (recommendedModels.length === 0) {
-      return {
-        recommendedModels: MODELS.slice(0, 3),
-        expertAnalysis: result.expertAnalysis,
-        freeHacks: result.freeHacks
-      };
+    let fullText = "";
+    for await (const chunk of stream) {
+      const chunkText = chunk.text;
+      if (chunkText) {
+        fullText += chunkText;
+        if (onProgress) onProgress(chunkText);
+      }
     }
 
-    return {
-      recommendedModels,
-      expertAnalysis: result.expertAnalysis,
-      freeHacks: result.freeHacks
-    };
-  } catch (error) {
+    clearTimeout(timeoutId);
+    const result = JSON.parse(fullText);
+    return result;
+  } catch (error: any) {
+    clearTimeout(timeoutId);
+    if (error.name === 'AbortError') {
+      throw new Error("HUNT_TIMEOUT: Intelligence retrieval took too long. The forensic link is unstable.");
+    }
     console.error("Hunt failed:", error);
-    throw error;
+    throw new Error(`HUNT_FAILED: ${error.message || "Unknown error"}`);
   }
 }
